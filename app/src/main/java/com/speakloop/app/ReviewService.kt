@@ -30,10 +30,10 @@ import java.util.Locale
  * 复习播放引擎。
  *
  * 不用预先生成 mp3，而是让系统 TTS 边读边留白——好处是完全离线、不需要任何服务端，
- * 代价是不能导出成文件丢给播客 App。骑车听的时候前台服务保证息屏不断。
+ * 代价是不能导出成文件丢给播客 App。路上听的时候前台服务保证息屏不断。
  *
  * 一轮的范围由启动时传进来的参数决定（默认「今天新加的 + 从没练过的」），
- * 播完就停、不自动循环：一次通勤听一轮，听了几遍自己心里有数。
+ * 播完就停、不自动循环：一次坐下来听一轮，听了几遍自己心里有数。
  *
  * 留白不再是 handler.postDelayed 一整段黑盒，而是拆成 100ms 一跳，
  * 这样界面才能画那个 4→3→2→1 的倒数圆环。
@@ -51,7 +51,7 @@ class ReviewService : Service(), TextToSpeech.OnInitListener {
          * 跟读结束，立刻往下走。
          *
          * 跟读留白给到 8 秒是为了说完一句话，但用户点「停下，看结果」之后
-         * 没必要再干等剩下几秒 —— 骑车时每一秒都在等红灯。
+         * 没必要再干等剩下几秒 —— 干等本来就是这个流程里最没价值的部分。
          */
         const val ACTION_GAP_DONE = "com.speakloop.app.GAP_DONE"
 
@@ -503,7 +503,7 @@ class ReviewService : Service(), TextToSpeech.OnInitListener {
 
     /**
      * 按「条」跳：整条短语一起跳过或退回，不是跳到下一句例句。
-     * 骑车时按一下是想换个词，不该连按七八下把例句和对话都划过去。
+     * 按一下就是想换个词，不该连按七八下把例句和对话都划过去。
      *
      * 目标落在该短语的**第一个** Step 上，所以会从慢速版重新开始，保持一条短语的完整节奏。
      */
@@ -606,7 +606,7 @@ class ReviewService : Service(), TextToSpeech.OnInitListener {
 
     /**
      * 用系统自带的 MediaSession，不引 androidx.media。
-     * 骑车时手不空，线控按一下暂停、双击下一句，比掏手机安全得多。
+     * 手不空的时候，线控按一下暂停、双击下一句，比掏手机方便得多。
      */
     private fun createSession() {
         session = MediaSession(this, "SpeakLoop").apply {

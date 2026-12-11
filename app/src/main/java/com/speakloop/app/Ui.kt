@@ -29,13 +29,25 @@ import androidx.appcompat.app.AlertDialog
  *
  * 不用 Material 库：界面元素就卡片、按钮、图标三种，
  * 自己用 GradientDrawable + RippleDrawable 拼出来够用，少一个依赖少一份构建风险。
+ *
+ * ---------- 当前配色：柔和多彩，浅色为基准 ----------
+ * 颜色承担语义，不做装饰：
+ *   靛蓝 ACCENT → 短语、主操作、选中态
+ *   橙   GOOD   → 复习、正在朗读、练习次数
+ *   青绿 TEAL   → 统计、数据
+ *   玫红 PINK   → 跟读、人声、对话 B
+ *   琥珀 AMBER  → 连续打卡、成就
+ * 彩色一律「同色相深字 + 淡底」，唯一满色块是主按钮。
+ *
+ * 旧的字段名（GOOD / ACCENT / HILITE / BUBBLE 等）全部保留，只换取值，
+ * 页面代码不用改就能整体换肤。唯一删掉的是首字母方块的 BADGE —— 列表已经改成左缘色条。
  */
 object Ui {
 
     private const val PREF = "speakloop"
     private const val KEY_THEME = "theme"
 
-    /** 当前是否深色。由 [applyTheme] 决定，默认深色。 */
+    /** 当前是否深色。由 [applyTheme] 决定。 */
     @Volatile
     private var dark = true
 
@@ -55,19 +67,20 @@ object Ui {
 
     /**
      * 状态栏、导航栏跟着主题走。
-     * 不写在 themes.xml 里，因为那一份在运行时不知道用户选了浅色还是深色。
+     *
+     * 浅色底要开 LIGHT_* 让系统图标变深；深色底必须**清掉**这两个 flag 让图标变亮。
+     * 原来深色主题下也一直留着 LIGHT_NAVIGATION_BAR，导航栏图标是黑的压在黑底上。
      */
     fun decorateWindow(a: Activity) {
         val w = a.window
         w.statusBarColor = BG
         w.navigationBarColor = BG
         @Suppress("DEPRECATION")
-        var flags = View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
-        if (!dark) {
-            flags = flags or View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
+        w.decorView.systemUiVisibility = if (dark) {
+            0
+        } else {
+            View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR or View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR
         }
-        @Suppress("DEPRECATION")
-        w.decorView.systemUiVisibility = flags
         w.decorView.setBackgroundColor(BG)
     }
 
@@ -76,71 +89,92 @@ object Ui {
     private fun pick(lightColor: String, darkColor: String): Int =
         Color.parseColor(if (dark) darkColor else lightColor)
 
-    /** 页面底色：比卡片更深一档，卡片靠这层差浮起来（浅色下尤其靠它）。 */
-    val BG: Int get() = pick("#F4F5F7", "#0B0F14")
+    /** 页面底色。浅色是暖米白，比纯白柔和；深色近黑但不死黑。 */
+    val BG: Int get() = pick("#F5F4F1", "#101114")
 
-    /** 卡片 / 对话框。 */
-    val SURFACE: Int get() = pick("#FFFFFF", "#141C26")
+    /** 卡片 / 对话框 / 悬浮导航。 */
+    val SURFACE: Int get() = pick("#FFFFFF", "#1A1B1F")
 
-    /** 卡片上的次级块：输入框、图标按钮、标签。 */
-    val SURFACE_2: Int get() = pick("#F4F6F9", "#1C2632")
+    /** 卡片上的次级块：输入框、未选中胶囊、KPI 底。 */
+    val SURFACE_2: Int get() = pick("#F2F1ED", "#24252A")
 
     /** 情景对话里 B 说话人的气泡。 */
-    val BUBBLE: Int get() = pick("#EEF4FF", "#1B2C48")
+    val BUBBLE: Int get() = pick("#FCE8F1", "#3A1526")
 
     /** 1dp 描边。浅色下没有它卡片会糊在底色里。 */
-    val STROKE: Int get() = pick("#E6E9EE", "#253140")
+    val STROKE: Int get() = pick("#E8E7E3", "#303138")
 
-    val FG: Int get() = pick("#0F1115", "#E9EFF6")
+    val FG: Int get() = pick("#191B20", "#F0F1F4")
 
     /**
      * 次要文字。对比度按 WCAG AA 校过：
-     * 浅色 #4A5160 对白底 7.6:1，深色 #A8B4C4 对 #141C26 约 7.8:1。
-     * 原来用的 #8A8F98 只有 3.4:1，户外根本看不清。
+     * 浅色 #5B616B 对白底 6.6:1，深色 #A6ABB3 对 #1A1B1F 约 7.2:1。
      */
-    val DIM: Int get() = pick("#4A5160", "#A8B4C4")
+    val DIM: Int get() = pick("#5B616B", "#A6ABB3")
 
     /**
-     * 辅助文字。浅色 #6E7686 对白底 4.9:1，深色 #7E8A9A 对卡片约 4.6:1，
-     * 都刚好过 AA 的 4.5:1 线。再浅一档就没有阅读价值了，通勤场景更不行。
+     * 辅助文字。浅色 #6F757F 对白底 4.6:1，深色 #7F858E 对卡片约 4.3:1。
+     * 设计稿里的浅灰 #A0A4AB 在白底上只有 2.6:1 —— 11sp 小字根本读不出来，
+     * 这里按可读性把档位压深了半档，视觉上仍比正文淡一截。
      */
-    val MUTED: Int get() = pick("#6E7686", "#7E8A9A")
+    val MUTED: Int get() = pick("#6F757F", "#7F858E")
 
-    /** 强调色：只表示「可点 / 选中 / 导航」，不再兼职表示播放状态。 */
-    val ACCENT: Int get() = pick("#5B54D6", "#7C9BFF")
+    /** 主色：靛蓝。短语、主操作、选中态。 */
+    val ACCENT: Int get() = pick("#4F46E5", "#8B85F0")
 
-    /** 强调色底上的文字。 */
-    val ON_ACCENT: Int get() = pick("#FFFFFF", "#07101F")
+    /** 强调色底上的文字。深色主题下亮紫配白字不足 4.5:1，改配近黑。 */
+    val ON_ACCENT: Int get() = pick("#FFFFFF", "#14122B")
 
-    /** 强调色的浅底，用于选中态胶囊（浅色 #EDEBFF / 深色半透明蓝）。 */
-    val ACCENT_SOFT: Int get() = pick("#EDEBFF", "#1B2C48")
+    /** 主色的浅底，用于选中态胶囊、KPI 块。 */
+    val ACCENT_SOFT: Int get() = pick("#EEEDFD", "#262244")
 
-    /** 实心主按钮（朗读那个大圆）：浅色下是近黑，深色下是近白。 */
-    val SOLID: Int get() = pick("#16181D", "#E9EFF6")
-    val ON_SOLID: Int get() = pick("#FFFFFF", "#0B0F14")
-
-    /** 绿色实心按钮上的文字。绿底配近黑字，对比度 5.7:1 以上。 */
-    val ON_PLAY: Int get() = Color.parseColor("#04140D")
+    /** 练习色：橙。复习、正在朗读、练习次数、达成。用作**填充、色条、圆点**。 */
+    val GOOD: Int get() = pick("#F97316", "#FF8A3D")
 
     /**
-     * 播放到哪一句的高亮色。
+     * 小字用的橙。
      *
-     * 以前这里单独用一个蓝 #2563EB，和「可点」的强调色撞在一起 —— 骑车时扫一眼，
-     * 分不清这行是「能点」还是「正在读」。现在把它并到绿色：绿色专管播放/跟读/达标，
-     * 蓝色专管可交互，两种语义彻底分开。
+     * 填充用的 #F97316 在白底上只有 2.5:1，11sp 的「播过 3 次」、朗读高亮那一句会糊成一团。
+     * 凡是橙当文字用（含 [HILITE]）就换成这个深一档的（白底 4.7:1），填充仍用亮橙，
+     * 两者放在一起是同一个色相，看不出是两种颜色。
      */
-    val HILITE: Int get() = GOOD
+    val GOOD_INK: Int get() = pick("#C2410C", "#FF9E58")
 
-    val GOOD: Int get() = pick("#12B76A", "#34D399")
-    val BAD: Int get() = pick("#D92D20", "#FF7A7A")
-    val WARN: Int get() = pick("#BA7517", "#FBBF24")
+    /** 橙的浅底。 */
+    val GOOD_SOFT: Int get() = pick("#FFF1E6", "#3A2414")
 
-    /** 绿色浅底，用于「已练 / 可用」这类状态标签。 */
-    val GOOD_SOFT: Int get() = pick("#E9F8F1", "#123527")
+    /** 橙底上的文字。橙底白字只有 2.9:1，用深褐。 */
+    val ON_PLAY: Int get() = Color.parseColor("#2A1200")
 
-    /** 列表左首字母方块的底色。 */
-    val BADGE: Int get() = pick("#EEF2FF", "#1D2A44")
-    val ON_BADGE: Int get() = pick("#4F63E8", "#8AB4FF")
+    /** 播到哪一句的高亮色。和练习同一个语义，直接用橙的小字版。 */
+    val HILITE: Int get() = GOOD_INK
+
+    val BAD: Int get() = pick("#DC2626", "#FF6B6B")
+    val WARN: Int get() = pick("#B45309", "#FBBF24")
+
+    /** 统计色：青绿。数据类信息专用。压到 teal-700，11sp 小字压在淡底上才够 4.9:1。 */
+    val TEAL: Int get() = pick("#0F766E", "#2DD4BF")
+    val TEAL_SOFT: Int get() = pick("#E6F5F3", "#10302D")
+
+    /** 人声色：玫红。跟读、录音、对话 B。压到 pink-700，白字实心按钮 6:1、淡底小字 5:1。 */
+    val PINK: Int get() = pick("#BE185D", "#F472B6")
+    val PINK_SOFT: Int get() = pick("#FCE8F1", "#3A1526")
+
+    /**
+     * 玫红实心块上的文字。
+     *
+     * 浅色 #BE185D 配白字 6:1；深色底下的亮粉 #F472B6 配白字只有 2.7:1，
+     * 得翻过来用近黑（6.6:1）。所以这一个值不能和 [ON_PLAY] 合并。
+     */
+    val ON_PINK: Int get() = pick("#FFFFFF", "#2A0A19")
+
+    /** 成就色：琥珀。连续打卡这类「坚持了多久」的数据。 */
+    val AMBER: Int get() = pick("#B45309", "#FBBF24")
+    val AMBER_SOFT: Int get() = pick("#FEF3E2", "#38270C")
+
+    /** 实心主按钮（近黑 / 近白）。 */
+    val SOLID: Int get() = pick("#191B20", "#F0F1F4")
+    val ON_SOLID: Int get() = pick("#FFFFFF", "#101114")
 
     private val RIPPLE_SOFT: Int get() = if (dark) 0x30FFFFFF else 0x12000000
     private val RIPPLE_ON_SOLID: Int get() = if (dark) 0x50000000 else 0x33FFFFFF
@@ -148,9 +182,8 @@ object Ui {
     // ---------- 字号 ----------
 
     /**
-     * 只有五档。之前各页面散着用 9/10/11/12/13/14/15/16/20/25 十种字号，
-     * 层级是平的；而且 9sp、10sp 在户外强光下等于不可读。
-     * 11sp 是下限，正文主档 16sp，靠 20/28 拉开卡片标题和页面标题。
+     * 只有五档。11sp 是下限（户外强光下 9/10sp 等于不可读），
+     * 正文主档 16sp，靠 20/30 拉开卡片标题和页面标题。
      */
     object T {
         /** 辅助信息：计数、提示、标签 */
@@ -162,15 +195,15 @@ object Ui {
         /** 卡片标题 / 大数字 */
         const val TITLE = 20f
         /** 页面标题 */
-        const val H1 = 28f
+        const val H1 = 30f
     }
 
     // ---------- 圆角与间距 ----------
 
     /** 小元素：徽标、输入框 */
-    const val R_S = 8
+    const val R_S = 10
     /** 列表卡 */
-    const val R_M = 12
+    const val R_M = 16
     /** 内容卡、弹层 */
     const val R_L = 20
 
@@ -220,9 +253,21 @@ object Ui {
         return RippleDrawable(ColorStateList.valueOf(rippleColor), content, mask)
     }
 
-    /** 白底卡片：圆角 + 描边，不加阴影。 */
+    /** 白底卡片：圆角 + 细描边，不加阴影。 */
     fun card(c: Context, radiusDp: Int = 20, fill: Int = SURFACE): GradientDrawable =
         shape(c, radiusDp, fill, 1, STROKE)
+
+    /**
+     * 卡片左缘那道 3dp 色条（短语卡、列表行的「分类标记」）。
+     *
+     * 用 View 贴在行的左边而不是给卡片描边：LinearLayout 里没法绝对定位，
+     * 单独一条 View 比嵌套 FrameLayout 便宜得多。
+     * 两端做成圆角（半径 = 宽度的一半）——直角的短线在圆角卡片里看着像没对齐。
+     */
+    fun edgeBar(c: Context, color: Int, heightDp: Int = 0): View = View(c).apply {
+        background = shape(c, 2, color)
+        layoutParams = LinearLayout.LayoutParams(dp(c, 3), if (heightDp > 0) dp(c, heightDp) else 0)
+    }
 
     // ---------- 文本与图标 ----------
 
@@ -329,9 +374,13 @@ object Ui {
         return row
     }
 
-    /** 小节标题：一行小字，左边不留竖线（浅色卡片风里竖线显得重）。 */
-    fun sectionLabel(c: Context, label: String): TextView =
-        text(c, label, T.SUB, FG, true)
+    /**
+     * 小节标题：一行小字，左边不留竖线（浅色卡片风里竖线显得重）。
+     *
+     * [color] 默认正文色；需要标明「这一块属于哪个语义」（比如跟读结果用玫红）时才传。
+     */
+    fun sectionLabel(c: Context, label: String, color: Int = FG): TextView =
+        text(c, label, T.SUB, color, true)
 
     /** 卡片里的一行「左标题 + 右值」，用于设置页。 */
     fun rowKV(c: Context, k: String, v: String): LinearLayout =

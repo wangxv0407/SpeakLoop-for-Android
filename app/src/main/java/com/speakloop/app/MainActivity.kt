@@ -183,17 +183,22 @@ class MainActivity : AppCompatActivity() {
         return root
     }
 
+    /**
+     * 悬浮胶囊 dock：不再贴屏幕底边拉一条通栏，而是四周留出底色、自己浮起来。
+     *
+     * 选中态靠一个 34×24 的浅底小方块「框住」图标，比整条变色更克制，
+     * 也不会让四个 tab 看起来在抢注意力。
+     */
     private fun buildNav(): View {
-        val wrap = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        wrap.addView(View(this).apply {
-            setBackgroundColor(Ui.STROKE)
-            layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
-        })
+        val wrap = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(10))
+        }
 
         val bar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Ui.SURFACE)
-            setPadding(dp(8), dp(7), dp(8), dp(9))
+            background = Ui.ripple(this@MainActivity, 22, Ui.SURFACE, 1, Ui.STROKE)
+            setPadding(dp(6), dp(8), dp(6), dp(8))
         }
 
         TABS.forEach { (label, iconRes, index) ->
@@ -206,14 +211,14 @@ class MainActivity : AppCompatActivity() {
             val box = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER
-                setPadding(dp(13), dp(5), dp(13), dp(5))
+                layoutParams = LinearLayout.LayoutParams(dp(34), dp(24))
             }
-            val icon = Ui.icon(this, iconRes, Ui.MUTED, 18).apply {
-                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18))
+            val icon = Ui.icon(this, iconRes, Ui.MUTED, 16).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
             }
             box.addView(icon)
-            val text = Ui.text(this, label, 10f, Ui.MUTED).apply {
-                setPadding(0, dp(3), 0, 0)
+            val text = Ui.text(this, label, 11f, Ui.MUTED).apply {
+                setPadding(0, dp(4), 0, 0)
                 gravity = Gravity.CENTER
             }
             item.addView(box)
@@ -239,7 +244,7 @@ class MainActivity : AppCompatActivity() {
                 ColorStateList.valueOf(if (on) Ui.ACCENT else Ui.MUTED)
             navLabels[i].setTextColor(if (on) Ui.ACCENT else Ui.MUTED)
             navBoxes[i].background =
-                if (on) Ui.shape(this, 11, Ui.ACCENT_SOFT) else null
+                if (on) Ui.shape(this, 9, Ui.ACCENT_SOFT) else null
         }
     }
 

@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -15,8 +16,9 @@ import java.time.LocalDate
 /**
  * 第三屏：复习。
  *
- * 这一屏是给骑车准备的，所以信息量故意压到最低：
- * 大卡片里只放「正在读的这句」，下面一个大按钮，别的都是次要的。
+ * 结构是「一屏两个状态」：待机时中间一枚大圆 + 今天几条，开读后换成
+ * 「短语卡 + 句子清单 + 底部三个大按钮」。清单那一栏是有意留的 ——
+ * 坐着学的时候，用户想看见这条短语后面还有几句例句和对话，才知道还要读多久。
  *
  * 状态全部来自 [ReviewBus]，它是前台服务发的快照；这一页自己不持有播放逻辑，
  * 只负责把快照画出来、把点击转成服务指令。这样息屏、切走、回来都不会丢状态。
@@ -37,15 +39,19 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
     private class RowRefs(val bar: View, val tag: TextView, val en: TextView, val cnTv: TextView)
 
     private lateinit var lineBox: LinearLayout
+    private lateinit var lineScroll: ScrollView
     private lateinit var stateLine: TextView
     private val rows = ArrayList<RowRefs>()
     private var lastLines: List<ReviewBus.Line> = emptyList()
+
+    /** 上一次把哪一行滚进视野。状态每 100ms 刷新一次，不能每个 tick 都触发滚动。 */
+    private var lastScrolledCursor = -1
 
     private lateinit var playCircle: LinearLayout
     private lateinit var playIcon: ImageView
     private lateinit var playLabel: TextView
 
-    /** 主按钮当前是不是「播放中」的绿色皮肤，只在状态翻转时重建背景，避免每 100ms 抖一次 */
+    /** 主按钮当前是不是「播放中」的橙色皮肤，只在状态翻转时重建背景，避免每 100ms 抖一次 */
     private var playSkin = false
 
     /** 待机 / 播放两套容器互斥显示，结构完全不同，比在一个容器里抠显隐干净得多 */
@@ -132,18 +138,19 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
         }
         val ringWrap = LinearLayout(host).apply {
             gravity = Gravity.CENTER
-            background = Ui.shape(host, 999, Ui.GOOD_SOFT)
+            // 待机时的「开始」是全页唯一的主操作，用靛蓝；等真的开读，颜色再交给橙
+            background = Ui.shape(host, 999, Ui.ACCENT_SOFT)
             layoutParams = LinearLayout.LayoutParams(dp(152), dp(152))
         }
         val ringCore = LinearLayout(host).apply {
             gravity = Gravity.CENTER
-            background = Ui.ripple(host, 999, Ui.GOOD)
+            background = Ui.ripple(host, 999, Ui.ACCENT)
             layoutParams = LinearLayout.LayoutParams(dp(124), dp(124))
             isClickable = true
             isFocusable = true
             setOnClickListener { startRound() }
         }
-        ringCore.addView(Ui.icon(host, R.drawable.ic_play, Ui.ON_PLAY, 46))
+        ringCore.addView(Ui.icon(host, R.drawable.ic_play, Ui.ON_ACCENT, 46))
         ringWrap.addView(ringCore)
         readyBox.addView(ringWrap)
 
@@ -216,7 +223,7 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
         row.addView(left, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         row.addView(buildDayChip())
         // 结束收进顶栏：底部留给「上一条 / 播放 / 下一条」三个主操作，
-        // 四个平级按钮挤在一起时，骑车的手最容易误触到「结束」
+        // 四个平级按钮挤在一起时，最容易误触到的就是「结束」
         stopBtn = Ui.iconButton(host, R.drawable.ic_stop, Ui.BAD, 40) {
             ReviewService.command(host, ReviewService.ACTION_STOP)
         }.apply {
@@ -232,7 +239,7 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
             background = Ui.shape(host, 2, Ui.SURFACE_2)
         }
         fill = View(host).apply {
-            // 播放进度用绿色，和「正在读哪一行」保持同一套语义
+            // 播放进度用橙，和「正在读哪一行」保持同一套语义
             setBackgroundColor(Ui.GOOD)
             layoutParams = LinearLayout.LayoutParams(0, dp(4), 0f)
         }
@@ -254,27 +261,53 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
         return dayChip
     }
 
+    /**
+     * 当前短语卡。左缘一道 3dp 靛蓝色条是「短语」这个语义的标记。
+     *
+     * 用 FrameLayout 叠一层，是因为 LinearLayout 里没法让色条竖着铺满卡片高度；
+     * 卡片自己把左 padding 加宽到 21dp，色条才不压到文字。
+     */
     private fun buildCard(): View {
-        val card = W.card(host, 22).apply { setPadding(dp(18), dp(16), dp(18), dp(16)) }
+        val card = W.card(host, 22).apply { setPadding(dp(21), dp(16), dp(18), dp(16)) }
 
-        card.addView(Ui.text(host, "短语", Ui.T.CAP, Ui.ACCENT, true).apply { letterSpacing = 0.02f })
+        card.addView(
+            Ui.text(host, "短语", Ui.T.CAP, Ui.ACCENT, true).apply { letterSpacing = 0.04f }
+        )
         phraseText = Ui.text(host, "还没开始", 24f, Ui.FG, true).apply {
-            setPadding(0, dp(6), 0, 0)
+            setPadding(0, dp(7), 0, 0)
             setLineSpacing(dp(3).toFloat(), 1f)
-            letterSpacing = -0.01f
+            letterSpacing = -0.03f
         }
         card.addView(phraseText)
-        meaningText = Ui.text(host, "", Ui.T.SUB, Ui.DIM).apply { setPadding(0, dp(5), 0, 0) }
+        meaningText = Ui.text(host, "", Ui.T.SUB, Ui.DIM).apply { setPadding(0, dp(6), 0, 0) }
         card.addView(meaningText)
-        return card
+
+        val wrap = FrameLayout(host)
+        wrap.addView(
+            card,
+            FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        )
+        wrap.addView(View(host).apply {
+            background = Ui.shape(host, 2, Ui.ACCENT)
+            layoutParams = FrameLayout.LayoutParams(
+                dp(3), ViewGroup.LayoutParams.MATCH_PARENT
+            ).apply {
+                gravity = Gravity.START
+                topMargin = dp(16)
+                bottomMargin = dp(16)
+            }
+        })
+        return wrap
     }
 
     /**
      * 下方摊开这条短语要读的全部内容（短语两遍 / 例句 / 对话 / 收尾）。
-     * 骑车时能一眼看到「还有几句」，留白时高亮的那行就是该你跟读的。
+     * 一眼就能看到「还有几句」，留白时高亮的那行就是该你跟读的。
      */
     private fun buildLineList(): View {
-        val scroll = ScrollView(host).apply {
+        lineScroll = ScrollView(host).apply {
             isVerticalScrollBarEnabled = false
             clipToPadding = false
         }
@@ -282,8 +315,8 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
             orientation = LinearLayout.VERTICAL
             setPadding(0, 0, 0, dp(4))
         }
-        scroll.addView(lineBox)
-        return scroll
+        lineScroll.addView(lineBox)
+        return lineScroll
     }
 
     private fun addLineRow(line: ReviewBus.Line): RowRefs {
@@ -327,8 +360,8 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
             gravity = Gravity.CENTER
         }
 
-        // 跳条做成一枚 56dp 的正圆放在主按钮两侧：骑车戴手套时，圆形比窄文字条好点中，
-        // 三个元素也比四个平级按钮更容易一眼定位「中间那个是播放」
+        // 跳条做成一枚 56dp 的正圆放在主按钮两侧：三个元素比四个平级按钮更容易
+        // 一眼定位「中间那个是播放」，大圆也比窄文字条好点中
         prevBtn = Ui.iconButton(host, R.drawable.ic_prev, Ui.FG, 56) {
             ReviewService.command(host, ReviewService.ACTION_PREV)
         }.apply { visibility = View.GONE }
@@ -561,10 +594,11 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
             s.gap -> "该你了 · ${(s.remainMs + 999) / 1000} 秒"
             else -> "正在朗读…"
         }
-        stateLine.setTextColor(if (s.gap) Ui.GOOD else Ui.MUTED)
+        // 「该你了」是等人声的时刻，用玫红；其余状态一律灰，只有真正在朗读时才让颜色亮起来
+        stateLine.setTextColor(if (s.gap) Ui.PINK else Ui.MUTED)
         stateLine.visibility = if (stateLine.text.isBlank()) View.GONE else View.VISIBLE
 
-        // 大按钮：开始前是近黑实心，播放中换成绿色 —— 绿色在这个 App 里只表示「正在播放」
+        // 大按钮：开始前是近黑实心，播放中换成橙色 —— 橙在这个 App 里只表示「正在朗读」
         if (s.running != playSkin) {
             playSkin = s.running
             playCircle.background = Ui.ripple(
@@ -660,14 +694,41 @@ class PageReview(private val host: MainActivity) : ReviewBus.Listener {
             rows.clear()
             lineBox.removeAllViews()
             s.lines.forEach { rows.add(addLineRow(it)) }
+            // 换了短语就允许重新把第一句滚进视野
+            lastScrolledCursor = -1
         }
         rows.forEachIndexed { i, r ->
             val current = i == s.cursor
-            val active = if (s.gap) Ui.GOOD else Ui.HILITE
+            // 朗读中用橙（练习色），留白「该你说了」换成玫红（人声色），一眼分得出在听还是该说
+            val active = if (s.gap) Ui.PINK else Ui.HILITE
             r.bar.setBackgroundColor(if (current) active else android.graphics.Color.TRANSPARENT)
             r.en.setTextColor(if (current) active else Ui.FG)
             r.cnTv.setTextColor(if (current) Ui.DIM else Ui.MUTED)
             r.tag.setTextColor(if (current) active else Ui.MUTED)
+        }
+        if (s.cursor != lastScrolledCursor) {
+            lastScrolledCursor = s.cursor
+            keepCurrentVisible(s.cursor)
+        }
+    }
+
+    /**
+     * 把正在读的那一句滚进视野。
+     *
+     * 一条短语最多 8 行（短语×2 + 例句 + 对话），念到第 6 行时它已经跑出屏幕，
+     * 而原先只改颜色不滚动 —— 用户根本看不到高亮跳到哪儿去了。
+     * 只在「当前行变了」时滚一次，否则每 100ms 的 tick 会一直打断手动滚动。
+     */
+    private fun keepCurrentVisible(index: Int) {
+        if (!::lineScroll.isInitialized) return
+        lineScroll.post {
+            val row = lineBox.getChildAt(index) ?: return@post
+            val viewH = lineScroll.height
+            if (viewH <= 0) return@post
+            val top = row.top - dp(6)
+            if (top < lineScroll.scrollY || row.bottom > lineScroll.scrollY + viewH) {
+                lineScroll.smoothScrollTo(0, top.coerceAtLeast(0))
+            }
         }
     }
 

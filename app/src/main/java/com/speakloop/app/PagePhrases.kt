@@ -155,88 +155,83 @@ class PagePhrases(private val host: MainActivity) {
     // ---------- 今日进度卡 ----------
 
     /**
-     * 今日目标卡：三行 —— 标签+数值 / 进度条 / 提示+去复习。
-     * 原来的大数字 + 圆环 + 三格统计占了大半屏，列表被挤到第二屏；
-     * 换成这条窄卡之后首屏能多露一条短语，关键信息一条不少。
+     * 今日进度：三格彩色 KPI（今日 / 连续 / 总数）+ 一行「还差几条 · 去复习」。
+     *
+     * 原来是大数字 + 进度条 + 分隔线 + 三行小字，占了小半屏；现在压成三格并排，
+     * 颜色分别对应「练习 / 成就 / 数据」三个语义，一眼能分出哪格是什么。
      */
     private fun buildProgressCard(todayCount: Int, goal: Int, phrases: List<Phrase>): View {
-        val card = W.card(host).apply { setPadding(dp(16), dp(15), dp(16), dp(15)) }
-
-        val top = LinearLayout(host).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        top.addView(
-            Ui.text(host, "今日目标", Ui.T.SUB, Ui.DIM),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        top.addView(Ui.text(host, "$todayCount / $goal 条", Ui.T.SUB, Ui.FG, true))
-        card.addView(top)
-
-        // 进度条：达成了就整条变绿，跟「播放/跟读」的语义一致
-        val frac = (todayCount.toFloat() / goal.coerceAtLeast(1)).coerceIn(0f, 1f)
-        val bar = LinearLayout(host).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(10), 0, 0)
-            background = Ui.shape(host, 3, Ui.SURFACE_2)
-        }
-        if (frac > 0f) {
-            bar.addView(View(host).apply {
-                setBackgroundColor(if (frac >= 1f) Ui.GOOD else Ui.ACCENT)
-                layoutParams = LinearLayout.LayoutParams(0, dp(6), frac)
-            })
-        }
-        if (frac < 1f) {
-            bar.addView(View(host).apply {
-                layoutParams = LinearLayout.LayoutParams(0, dp(6), 1f - frac)
-            })
-        }
-        card.addView(bar)
-
-        val bottom = LinearLayout(host).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(12), 0, 0)
-        }
-        val left = (goal - todayCount).coerceAtLeast(0)
-        bottom.addView(
-            Ui.text(
-                host,
-                if (left > 0) "还有 $left 条就达成" else "今天已达成",
-                Ui.T.SUB,
-                if (left > 0) Ui.DIM else Ui.GOOD
-            ),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-        )
-        bottom.addView(
-            Ui.text(host, "去复习 →", Ui.T.SUB, Ui.ACCENT, true).apply {
-                isClickable = true
-                setOnClickListener { host.goTab(2) }
-            }
-        )
-        card.addView(bottom)
-
-        // 原来三格统计的信息合并成一行小字，不丢数据也不占地
         val today = Fmt.today()
         val weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
         val thisWeek = phrases.count {
             val d = dateOf(it)
             !d.isBefore(weekStart) && !d.isAfter(today)
         }
-        card.addView(View(host).apply {
-            setBackgroundColor(Ui.STROKE)
-        }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
-            topMargin = dp(13)
-        })
-        card.addView(
+
+        val col = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
+        val row = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL }
+        row.addView(
+            kpiCell("今日", "$todayCount", "/$goal", Ui.ACCENT, Ui.ACCENT_SOFT),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        row.addView(
+            kpiCell("连续", "${streakOf(phrases)}", "天", Ui.AMBER, Ui.AMBER_SOFT),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
+        )
+        row.addView(
+            kpiCell("总数", "${phrases.size}", "条", Ui.TEAL, Ui.TEAL_SOFT),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
+        )
+        col.addView(row)
+
+        val left = (goal - todayCount).coerceAtLeast(0)
+        val foot = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        foot.addView(
             Ui.text(
                 host,
-                "本周 +$thisWeek 条 · 连续 ${streakOf(phrases)} 天 · 共 ${phrases.size} 条",
-                Ui.T.CAP, Ui.MUTED
+                if (left > 0) "还差 $left 条 · 本周 +$thisWeek" else "今天已达成 · 本周 +$thisWeek",
+                Ui.T.CAP, if (left > 0) Ui.MUTED else Ui.GOOD_INK
             ),
-            W.margin(host, top = 10)
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        return card
+        foot.addView(
+            Ui.text(host, "去复习 →", Ui.T.CAP, Ui.ACCENT, true).apply {
+                isClickable = true
+                setOnClickListener { host.goTab(2) }
+            }
+        )
+        col.addView(foot, W.margin(host, top = 10))
+        return col
+    }
+
+    /** 一格彩色 KPI：淡底 + 小标签 + 大数字（单位降一号）。 */
+    private fun kpiCell(label: String, value: String, unit: String, color: Int, fill: Int): View {
+        val box = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = Ui.shape(host, 14, fill)
+        }
+        box.addView(Ui.text(host, label, Ui.T.CAP, color))
+        val sb = SpannableStringBuilder(value)
+        val start = sb.length
+        sb.append(unit)
+        sb.setSpan(
+            RelativeSizeSpan(0.6f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+        )
+        box.addView(
+            Ui.text(host, sb, 19f, color, true).apply {
+                setPadding(0, dp(5), 0, 0)
+                letterSpacing = -0.02f
+            }
+        )
+        return box
     }
 
     /** 筛选胶囊：0 全部 / 1 没练过 / 2 已练。短语过百之后靠它找人。 */
@@ -319,7 +314,7 @@ class PagePhrases(private val host: MainActivity) {
 
             val card = W.card(host)
             b.items.forEachIndexed { idx, p ->
-                if (idx > 0) card.addView(Ui.divider(host, 66))
+                if (idx > 0) card.addView(Ui.divider(host, 28))
                 card.addView(phraseRow(p))
             }
             body.addView(card, W.margin(host, top = 8))
@@ -359,8 +354,8 @@ class PagePhrases(private val host: MainActivity) {
         val row = LinearLayout(host).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14), dp(11), dp(12), dp(11))
-            background = Ui.ripple(host, 20, Ui.SURFACE, 0, Ui.STROKE)
+            setPadding(dp(14), dp(12), dp(12), dp(12))
+            background = Ui.ripple(host, 16, Ui.SURFACE, 0, Ui.STROKE)
             isClickable = true
             setOnClickListener { host.openDetail(p.id) }
             setOnLongClickListener {
@@ -369,16 +364,18 @@ class PagePhrases(private val host: MainActivity) {
             }
         }
 
-        row.addView(badge(p))
+        // 左缘一道 3dp 色条代替原来的首字母方块：不占横向宽度，颜色直接表达练习量
+        row.addView(Ui.edgeBar(host, countColor(p.playCount), 34))
+
         val col = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(11), 0, dp(8), 0)
+            setPadding(dp(11), 0, dp(10), 0)
         }
         col.addView(Ui.text(host, p.phrase, Ui.T.BODY, Ui.FG, true))
         if (p.meaning.isNotBlank()) {
             col.addView(
                 Ui.text(host, p.meaning, Ui.T.SUB, Ui.DIM).apply {
-                    setPadding(0, dp(2), 0, 0)
+                    setPadding(0, dp(3), 0, 0)
                     maxLines = 1
                     ellipsize = android.text.TextUtils.TruncateAt.END
                 }
@@ -386,34 +383,24 @@ class PagePhrases(private val host: MainActivity) {
         }
         row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
 
-        if (p.playCount > 0) {
-            row.addView(Ui.chip(host, "${p.playCount} 次", Ui.GOOD, Ui.GOOD_SOFT))
-        } else {
-            row.addView(Ui.chip(host, "没练过", Ui.MUTED, Ui.SURFACE_2))
-        }
+        val chip = countChipColors(p.playCount)
         row.addView(
-            Ui.text(host, "›", 16f, Ui.MUTED),
-            LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.WRAP_CONTENT,
-                ViewGroup.LayoutParams.WRAP_CONTENT
-            ).apply { leftMargin = dp(6) }
+            Ui.chip(host, if (p.playCount > 0) "${p.playCount} 次" else "未练", chip.first, chip.second)
         )
         return row
     }
 
-    private fun badge(p: Phrase): View {
-        val letter = p.phrase.trim().take(1).uppercase().ifBlank { "?" }
-        return TextView(host).apply {
-            text = letter
-            textSize = 15f
-            setTextColor(Ui.ON_BADGE)
-            includeFontPadding = false
-            gravity = Gravity.CENTER
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            background = Ui.shape(host, 13, Ui.BADGE)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-        }
-    }
+    /**
+     * 左缘色条：练过就是橙，没练过是描边灰。
+     *
+     * 早先是「练得越多换一种颜色」（琥珀→青绿），但颜色一旦表达数量，一屏二十行就成了
+     * 调色盘，也说不清哪个色到底代表几次。现在只回答一个问题：练过没有。
+     * 次数交给右边那枚胶囊，那里有数字，不需要再用颜色说一遍。
+     */
+    private fun countColor(n: Int): Int = if (n <= 0) Ui.STROKE else Ui.GOOD
+
+    private fun countChipColors(n: Int): Pair<Int, Int> =
+        if (n <= 0) Ui.MUTED to Ui.SURFACE_2 else Ui.GOOD_INK to Ui.GOOD_SOFT
 
     private fun buildEmpty(): View {
         val col = LinearLayout(host).apply {

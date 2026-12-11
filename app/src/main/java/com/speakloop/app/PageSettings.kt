@@ -68,19 +68,19 @@ class PageSettings(private val host: MainActivity) {
         body.removeAllViews()
         body.addView(header())
 
-        body.addView(section("复习"))
+        body.addView(section("复习", Ui.GOOD))
         body.addView(reviewCard(), W.margin(host, top = 6))
 
-        body.addView(section("播放"))
+        body.addView(section("播放", Ui.PINK))
         body.addView(playCard(), W.margin(host, top = 6))
 
-        body.addView(section("外观"))
+        body.addView(section("外观", Ui.ACCENT))
         body.addView(themeCard(), W.margin(host, top = 6))
 
-        body.addView(section("AI 补全"))
+        body.addView(section("AI 补全", Ui.TEAL))
         body.addView(aiCard(), W.margin(host, top = 6))
 
-        body.addView(section("数据"))
+        body.addView(section("数据", Ui.AMBER))
         body.addView(dataCard(), W.margin(host, top = 6))
 
         body.addView(
@@ -119,11 +119,28 @@ class PageSettings(private val host: MainActivity) {
         return row
     }
 
-    private fun section(t: String): TextView =
-        Ui.text(host, t, Ui.T.CAP, Ui.MUTED, true).apply {
+    /**
+     * 分组标题：一枚 6dp 圆点 + 全大写小字。
+     *
+     * 原来只有一行灰字，五组连成一片扫不出边界；圆点用的是各组自己的语义色
+     * （复习=橙、播放=玫红、外观=靛蓝、AI=青绿、数据=琥珀），
+     * 不占横向空间，也不至于像色块那样抢内容。
+     */
+    private fun section(t: String, color: Int): View {
+        val row = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(4), dp(18), 0, 0)
-            letterSpacing = 0.06f
         }
+        row.addView(View(host).apply {
+            background = Ui.shape(host, 999, color)
+            layoutParams = LinearLayout.LayoutParams(dp(6), dp(6)).apply { rightMargin = dp(7) }
+        })
+        row.addView(
+            Ui.text(host, t, Ui.T.CAP, Ui.MUTED, true).apply { letterSpacing = 0.06f }
+        )
+        return row
+    }
 
     /** 原型里卡片就是 `padding: 2px 14px`：上下几乎不留白，高度全靠行的 52dp 撑 */
     private fun card(): LinearLayout = W.card(host).apply {
@@ -133,7 +150,8 @@ class PageSettings(private val host: MainActivity) {
     /**
      * 一行设置：左标题、右当前值，行高 52dp。
      *
-     * highlight = true 时值用绿色（「开」这类正向状态，和播放态同一个语义）。
+     * highlight = true 时值用主色靛蓝 —— 「开」是一种状态，不是某一组的身份，
+     * 所以不跟着分组色走，否则这一页会散成五种颜色的值。
      * 传了 onClick 就补一个 ›，点整行弹选择。
      */
     private fun setRow(
@@ -152,7 +170,7 @@ class PageSettings(private val host: MainActivity) {
             Ui.text(host, label, Ui.T.BODY, Ui.FG),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
-        row.addView(Ui.text(host, value, Ui.T.SUB, if (highlight) Ui.GOOD else Ui.MUTED, highlight))
+        row.addView(Ui.text(host, value, Ui.T.SUB, if (highlight) Ui.ACCENT else Ui.MUTED, highlight))
         if (onClick != null) {
             row.addView(
                 Ui.text(host, "›", Ui.T.SUB, Ui.MUTED).apply { setPadding(dp(7), 0, 0, 0) }
@@ -299,21 +317,94 @@ class PageSettings(private val host: MainActivity) {
     // ---------- 外观 ----------
 
     private fun themeCard(): View {
-        val c = card()
         val mode = prefs.getString("theme", "system") ?: "system"
-        val labels = listOf("跟随系统", "浅色", "深色")
         val keys = listOf("system", "light", "dark")
+        val labels = listOf("跟随系统", "浅色", "深色")
         val idx = keys.indexOf(mode).coerceAtLeast(0)
-        c.addView(
-            setRow("主题", labels[idx]) {
-                pick("主题", labels, idx) { i ->
-                    prefs.edit().putString("theme", keys[i]).apply()
+
+        val c = W.card(host).apply { setPadding(dp(12), dp(12), dp(12), dp(12)) }
+        val row = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL }
+
+        keys.forEachIndexed { i, key ->
+            val on = i == idx
+            val box = LinearLayout(host).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(8), dp(8), dp(8), dp(9))
+                // 选中不靠对勾，靠描边加粗 + 淡底：三张缩略图本来就长得不一样，
+                // 再多一个勾反而看不清预览
+                background = Ui.ripple(
+                    host,
+                    14,
+                    if (on) Ui.ACCENT_SOFT else Ui.SURFACE_2,
+                    if (on) 2 else 1,
+                    if (on) Ui.ACCENT else Ui.STROKE
+                )
+                isClickable = true
+                setOnClickListener {
+                    if (on) return@setOnClickListener
+                    prefs.edit().putString("theme", key).apply()
                     Ui.applyTheme(host)
                     host.recreate()
                 }
             }
-        )
+            box.addView(themePreview(key))
+            box.addView(
+                Ui.text(host, labels[i], Ui.T.CAP, if (on) Ui.ACCENT else Ui.MUTED, on).apply {
+                    gravity = Gravity.CENTER
+                    setPadding(0, dp(7), 0, 0)
+                }
+            )
+            row.addView(
+                box,
+                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    .apply { if (i > 0) leftMargin = dp(7) }
+            )
+        }
+        c.addView(row)
         return c
+    }
+
+    /**
+     * 主题缩略图：一块底 + 两条假文字，模拟「页面长什么样」。
+     *
+     * 里面的颜色是写死的 —— 它画的不是当前主题，而是这张卡所代表的那套配色。
+     * 「跟随系统」画成左浅右深两块，一眼就知道它跟两边都不完全一样。
+     */
+    private fun themePreview(key: String): View {
+        val row = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL }
+        val parts = when (key) {
+            "light" -> listOf(true)
+            "dark" -> listOf(false)
+            else -> listOf(true, false)
+        }
+        parts.forEachIndexed { i, light ->
+            val tile = LinearLayout(host).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(6), dp(9), dp(6), dp(9))
+                background = Ui.shape(
+                    host,
+                    8,
+                    Color.parseColor(if (light) "#FFFFFF" else "#1A1B1F"),
+                    1,
+                    Color.parseColor(if (light) "#E2E1DC" else "#33343B")
+                )
+            }
+            tile.addView(View(host).apply {
+                setBackgroundColor(Color.parseColor(if (light) "#191B20" else "#F0F1F4"))
+                layoutParams = LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(3)
+                )
+            })
+            tile.addView(View(host).apply {
+                setBackgroundColor(Color.parseColor(if (light) "#C6C4BD" else "#5E6069"))
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(3)).apply { topMargin = dp(4) }
+            })
+            row.addView(
+                tile,
+                LinearLayout.LayoutParams(0, dp(42), 1f).apply { if (i > 0) leftMargin = dp(3) }
+            )
+        }
+        return row
     }
 
     // ---------- AI ----------
@@ -467,7 +558,8 @@ class PageSettings(private val host: MainActivity) {
             }
             host.runOnUiThread {
                 if (!::testResult.isInitialized) return@runOnUiThread
-                testResult.setTextColor(if (ok) Ui.GOOD else Ui.BAD)
+                // 成功用这一组的青绿，失败用红：这一页只有这两处会出现「判断结果」的颜色
+                testResult.setTextColor(if (ok) Ui.TEAL else Ui.BAD)
                 testResult.text = msg
             }
         }

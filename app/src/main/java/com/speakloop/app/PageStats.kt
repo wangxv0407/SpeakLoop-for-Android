@@ -101,31 +101,32 @@ class PageStats(private val host: MainActivity) {
         totalPhrases: Int,
         byDay: Map<String, Int>
     ): View {
-        val card = W.card(host).apply { setPadding(dp(16), dp(16), dp(16), dp(16)) }
+        val col = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
 
-        // 两个 KPI 并排：连续打卡用绿色，和播放态一个语义 —— 都表示「这件事在持续」
+        // 三格彩色 KPI：靛蓝=练习量 / 琥珀=坚持 / 青绿=打卡率
+        val rate = if (elapsed > 0) practicedDays * 100 / elapsed else 0
         val row = LinearLayout(host).apply { orientation = LinearLayout.HORIZONTAL }
         row.addView(
-            kpi("本月已练", "$monthCount 条", Ui.FG),
+            kpi("本月已练", "$monthCount", "条", Ui.ACCENT, Ui.ACCENT_SOFT),
             LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
         )
         row.addView(
-            kpi("连续打卡", "$streak 天", Ui.GOOD),
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            kpi("连续打卡", "$streak", "天", Ui.AMBER, Ui.AMBER_SOFT),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
         )
-        card.addView(row)
-
-        card.addView(View(host).apply { setBackgroundColor(Ui.STROKE) },
-            LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
-                topMargin = dp(14)
-            })
-
-        // 8 周趋势 + 一行明细小字，原 RingView 占 70dp 高只表达一个百分比，性价比太低
-        card.addView(
-            Ui.text(host, "近 8 周趋势", Ui.T.SUB, Ui.FG, true),
-            W.margin(host, top = 13)
+        row.addView(
+            kpi("打卡率", "$rate", "%", Ui.TEAL, Ui.TEAL_SOFT),
+            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                marginStart = dp(8)
+            }
         )
-        card.addView(buildTrend(byDay), W.margin(host, top = 4))
+        col.addView(row)
+
+        val card = W.card(host).apply { setPadding(dp(16), dp(15), dp(16), dp(15)) }
+        card.addView(Ui.text(host, "近 8 周趋势", Ui.T.SUB, Ui.FG, true))
+        card.addView(buildTrend(byDay), W.margin(host, top = 6))
         card.addView(
             Ui.text(
                 host,
@@ -143,16 +144,32 @@ class PageStats(private val host: MainActivity) {
                     .apply { setPadding(0, dp(8), 0, 0) }
             )
         }
-        return card
+        col.addView(card, W.margin(host, top = 10))
+        return col
     }
 
-    private fun kpi(label: String, value: String, color: Int): View {
-        val col = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(host, label, Ui.T.CAP, Ui.MUTED))
-        col.addView(
-            Ui.text(host, value, Ui.T.TITLE, color, true).apply { setPadding(0, dp(4), 0, 0) }
+    /** 一格彩色 KPI：淡底 + 小标签 + 大数字（单位降一号）。 */
+    private fun kpi(label: String, value: String, unit: String, color: Int, fill: Int): View {
+        val box = LinearLayout(host).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(11), dp(12), dp(11))
+            background = Ui.shape(host, 14, fill)
+        }
+        box.addView(Ui.text(host, label, Ui.T.CAP, color))
+        val sb = android.text.SpannableStringBuilder(value)
+        val start = sb.length
+        sb.append(unit)
+        sb.setSpan(
+            android.text.style.RelativeSizeSpan(0.6f), start, sb.length,
+            android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
         )
-        return col
+        box.addView(
+            Ui.text(host, sb, 19f, color, true).apply {
+                setPadding(0, dp(5), 0, 0)
+                letterSpacing = -0.02f
+            }
+        )
+        return box
     }
 
     /**
@@ -208,17 +225,6 @@ class PageStats(private val host: MainActivity) {
         return row
     }
 
-    private fun weight() = LinearLayout.LayoutParams(
-        0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f
-    )
-
-    private fun cell(k: String, v: String): View {
-        val col = LinearLayout(host).apply { orientation = LinearLayout.VERTICAL }
-        col.addView(Ui.text(host, k, Ui.T.CAP, Ui.MUTED))
-        col.addView(Ui.text(host, v, Ui.T.BODY, Ui.FG, true).apply { setPadding(0, dp(2), 0, 0) })
-        return col
-    }
-
     /**
      * 本月日历视图：每天一格、格上带日期数字，按当天练习次数着色。
      * 之前是 91 天无标注矩阵，用户不知道每个方块是哪天 —— 日历一眼就能对上号。
@@ -271,11 +277,12 @@ class PageStats(private val host: MainActivity) {
                 }
                 val date = monthStart.plusDays((d - 1).toLong())
                 val n = data[date] ?: 0
+                // 和热力图同一条规则：单一色相（靛蓝）靠深浅表达次数，不用第二种颜色
                 val (bg, fg) = when {
                     n == 0 -> Ui.SURFACE_2 to Ui.MUTED
-                    n <= 2 -> blend(Ui.SURFACE_2, Ui.GOOD, 0.30f) to Ui.FG
-                    n <= 4 -> blend(Ui.SURFACE_2, Ui.GOOD, 0.55f) to Ui.FG
-                    else -> Ui.GOOD to Ui.ON_PLAY
+                    n <= 2 -> blend(Ui.SURFACE_2, Ui.ACCENT, 0.30f) to Ui.FG
+                    n <= 4 -> blend(Ui.SURFACE_2, Ui.ACCENT, 0.55f) to Ui.FG
+                    else -> Ui.ACCENT to Ui.ON_ACCENT
                 }
                 val cell = Ui.text(host, "$d", Ui.T.CAP, fg, n > 0).apply {
                     gravity = Gravity.CENTER

@@ -20,7 +20,7 @@ import kotlin.math.sqrt
  * 不依赖系统识别服务、不依赖网络。
  *
  * 采样源用 VOICE_RECOGNITION 而不是 MIC：系统对它做过语音优化（抑制稳态噪声），
- * 骑车时的风噪会小一截。
+ * 户外和地铁上的稳态噪声会小一截。
  */
 class FollowReader(private val c: Context) {
 
@@ -104,7 +104,7 @@ class FollowReader(private val c: Context) {
     /** 已录毫秒，主线程回调 */
     var onTick: ((Long) -> Unit)? = null
 
-    /** 说完自动收尾（静音够久且确实说过话）。骑车腾不出手点按钮，靠它兜底 */
+    /** 说完自动收尾（静音够久且确实说过话）。手上不空的时候点不了按钮，靠它兜底 */
     var onSpeechEnd: (() -> Unit)? = null
 
     val running: Boolean get() = alive

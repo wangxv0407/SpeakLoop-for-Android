@@ -116,12 +116,12 @@ class RingView(c: Context) : View(c) {
         val pad = stroke / 2f + px(1f)
         rect.set(pad, pad, w - pad, h - pad)
 
-        track.color = Ui.GOOD_SOFT
+        track.color = Ui.ACCENT_SOFT
         track.strokeWidth = stroke
         canvas.drawCircle(w / 2f, h / 2f, half - pad, track)
 
         if (progress > 0f) {
-            arc.color = Ui.GOOD
+            arc.color = Ui.ACCENT
             arc.strokeWidth = stroke
             canvas.drawArc(rect, -90f, 360f * progress, false, arc)
         }
@@ -180,11 +180,18 @@ class HeatmapView(c: Context) : View(c) {
         return (days + 6) / 7
     }
 
+    /**
+     * 热力图只用**一个色相**的深浅表示数量。
+     *
+     * 原来用绿（Ui.GOOD = 练习色），现在 GOOD 是橙 —— 98 个橙格子铺满整块屏会跟
+     * 页面里的其它彩色块打架。热力图是「同一种量的密度图」，按设计规则守单色相，
+     * 这里跟着主色靛蓝走，深浅比彩色更耐看。
+     */
     private fun level(n: Int): Int = when {
         n <= 0 -> Ui.SURFACE_2
-        n <= 1 -> blend(Ui.SURFACE_2, Ui.GOOD, 0.28f)
-        n <= 3 -> blend(Ui.SURFACE_2, Ui.GOOD, 0.58f)
-        else -> Ui.GOOD
+        n <= 1 -> blend(Ui.SURFACE_2, Ui.ACCENT, 0.28f)
+        n <= 3 -> blend(Ui.SURFACE_2, Ui.ACCENT, 0.58f)
+        else -> Ui.ACCENT
     }
 
     private fun blend(a: Int, b: Int, t: Float): Int = Color.argb(

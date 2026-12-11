@@ -17,10 +17,10 @@ import android.widget.TextView
  * 跟读面板：正在听（波形 + 计时 + 取消/停下）+ 结果（指标 + 回放）。
  *
  * 全部本地能力：AudioRecord 采集、RMS 算波形、WAV 回放。
- * 不依赖系统语音识别（华为假可用）、不依赖网络（骑行弱网）。
+ * 不依赖系统语音识别（华为假可用）、不依赖网络。
  *
- * 骑车时双手在车把上，所以「说完自动收尾」是主路径（[FollowReader.onSpeechEnd]），
- * 按钮只在停下等红灯时用。
+ * 录音中要空出双手，所以「说完自动收尾」是主路径（[FollowReader.onSpeechEnd]），
+ * 按钮只在想提前停下时用。配色统一走玫红（人声），和复习卡的橙（机器朗读）分开。
  */
 class FollowPanel(
     private val host: Activity,
@@ -63,7 +63,7 @@ class FollowPanel(
         reader.onLevel = { lv -> if (listening) wave.push(lv) }
         reader.onTick = { ms -> if (listening) timer.text = clock(ms) }
         // 静音足够久 + 确实说过话 → 自动收尾并直接往下一句走。
-        // 骑车时双手在车把上，这条才是主路径，按钮只在等红灯时用
+        // 开口说话时手腾不出来，这条才是主路径，按钮只用来提前收尾
         reader.onSpeechEnd = { if (listening) finishNow() }
     }
 
@@ -99,7 +99,7 @@ class FollowPanel(
         }
         card.addView(wave)
 
-        timer = Ui.text(host, "0:00", Ui.T.H1, Ui.GOOD, true).apply {
+        timer = Ui.text(host, "0:00", Ui.T.H1, Ui.PINK, true).apply {
             gravity = Gravity.CENTER
             setPadding(0, dp(6), 0, 0)
             letterSpacing = -0.01f
@@ -131,12 +131,12 @@ class FollowPanel(
     }
 
     private fun actionButton(label: String, primary: Boolean, onClick: () -> Unit): TextView {
-        val fg = if (primary) Ui.ON_PLAY else Ui.DIM
+        val fg = if (primary) Ui.ON_PINK else Ui.DIM
         return Ui.text(host, label, Ui.T.BODY, fg, primary).apply {
             gravity = Gravity.CENTER
             minHeight = dp(48)
             background = if (primary) {
-                Ui.ripple(host, 24, Ui.GOOD, 0, Ui.STROKE)
+                Ui.ripple(host, 24, Ui.PINK, 0, Ui.STROKE)
             } else {
                 Ui.ripple(host, 24, Ui.SURFACE_2, 1, Ui.STROKE)
             }
@@ -207,15 +207,15 @@ class FollowPanel(
         title.text = "正在听… 请跟读"
         title.setTextColor(Ui.MUTED)
         timer.text = "0:00"
-        timer.setTextColor(Ui.GOOD)
+        timer.setTextColor(Ui.PINK)
         timer.visibility = View.VISIBLE
         body.visibility = View.GONE
         wave.reset()
         wave.visibility = View.VISIBLE
         cancelBtn.text = "取消"
         stopBtn.text = "停下，看结果"
-        stopBtn.setTextColor(Ui.ON_PLAY)
-        stopBtn.background = Ui.ripple(host, 24, Ui.GOOD, 0, Ui.STROKE)
+        stopBtn.setTextColor(Ui.ON_PINK)
+        stopBtn.background = Ui.ripple(host, 24, Ui.PINK, 0, Ui.STROKE)
         // 结果态会把这两个监听改成「再读一遍 / 回放」，回到录音态要换回来
         cancelBtn.setOnClickListener { cancel() }
         stopBtn.setOnClickListener { finishNow() }
@@ -248,8 +248,8 @@ class FollowPanel(
         body.visibility = View.VISIBLE
         cancelBtn.text = "关闭"
         stopBtn.text = "允许"
-        stopBtn.setTextColor(Ui.ON_PLAY)
-        stopBtn.background = Ui.ripple(host, 24, Ui.GOOD, 0, Ui.STROKE)
+        stopBtn.setTextColor(Ui.ON_PINK)
+        stopBtn.background = Ui.ripple(host, 24, Ui.PINK, 0, Ui.STROKE)
         // 用户主动点「允许」时不受 10 秒限流约束
         cancelBtn.setOnClickListener { hide() }
         stopBtn.setOnClickListener {
@@ -348,7 +348,7 @@ class FollowPanel(
         } else {
             val secs = String.format("%.1f", r.ms / 1000f)
             timer.text = "${secs}s"
-            timer.setTextColor(Ui.GOOD)
+            timer.setTextColor(Ui.PINK)
 
             val ratio = (r.voicedRatio * 100).toInt()
             val speed = r.wpm(words)
@@ -362,7 +362,8 @@ class FollowPanel(
 
         cancelBtn.text = "再读一遍"
         stopBtn.text = "回放对比"
-        // 结果态两个按钮都换成次级：播放态才用绿色，避免「可以点」和「正在播」混在一起
+        // 结果态两个按钮都换成次级：只有「正在录」才用玫红，
+        // 否则「可以点」和「正在录」两种状态糊在一起分不出来
         stopBtn.setTextColor(Ui.FG)
         stopBtn.background = Ui.ripple(host, 24, Ui.SURFACE_2, 1, Ui.STROKE)
         cancelBtn.setOnClickListener { retry() }
@@ -434,7 +435,7 @@ class FollowPanel(
         }
 
         override fun onDraw(canvas: Canvas) {
-            paint.color = Ui.GOOD
+            paint.color = Ui.PINK
             val n = bars.size
             val gap = Ui.dp(context, 3).toFloat()
             val barW = ((width - gap * (n - 1)) / n).coerceAtLeast(Ui.dp(context, 2).toFloat())

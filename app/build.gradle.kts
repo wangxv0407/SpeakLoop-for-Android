@@ -11,8 +11,8 @@ android {
         applicationId = "com.speakloop.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 19
-        versionName = "2.2.4"
+        versionCode = 20
+        versionName = "2.2.5"
     }
 
     // 固定 debug 签名。不这么做的后果：GitHub Actions 每次跑在全新机器上，

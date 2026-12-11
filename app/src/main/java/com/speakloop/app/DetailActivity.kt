@@ -2,6 +2,7 @@ package com.speakloop.app
 
 import android.content.SharedPreferences
 import android.content.pm.PackageManager
+import android.graphics.Color
 import android.media.MediaPlayer
 import android.os.Bundle
 import android.os.Handler
@@ -220,10 +221,15 @@ class DetailActivity : AppCompatActivity() {
         content.addView(res, marginTop(dp(14)))
 
         if (phrase.examples.isNotEmpty()) {
-            content.addView(Ui.sectionLabel(this, "例句"), marginTop(dp(26)))
+            content.addView(Ui.sectionLabel(this, "例句"), marginTop(dp(24)))
+            // 例句改成「一张卡里若干行 + 细线分隔」：原来每句一张白卡，
+            // 三句就是三块白，卡片一多层级就散了，也看不出它们是同一组
+            val box = W.card(this).apply { setPadding(dp(4), dp(4), dp(4), dp(4)) }
             phrase.examples.forEachIndexed { i, ex ->
-                content.addView(exampleCard(ex, i), marginTop(dp(10)))
+                if (i > 0) box.addView(Ui.divider(this, 14))
+                box.addView(exampleRow(ex, i))
             }
+            content.addView(box, marginTop(dp(8)))
         }
         if (phrase.dialogue.isNotEmpty()) {
             content.addView(Ui.sectionLabel(this, "情景对话"), marginTop(dp(26)))
@@ -284,7 +290,8 @@ class DetailActivity : AppCompatActivity() {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(14), 0, 0)
         }
-        chips.addView(Ui.chip(this, "播过 ${phrase.playCount} 次"))
+        // 练习次数用橙：和列表里的次数胶囊、复习页的进度同一个语义色
+        chips.addView(Ui.chip(this, "播过 ${phrase.playCount} 次", Ui.GOOD_INK, Ui.GOOD_SOFT))
         if (phrase.createdAt > 0L) {
             chips.addView(
                 Ui.chip(this, dayOf(phrase.createdAt)),
@@ -391,7 +398,8 @@ class DetailActivity : AppCompatActivity() {
         lastFollow.text =
             "上次 ${secsOf(e.ms)} · 语速 ${e.wpm} wpm · 发声 " +
                 "${(e.voicedRatio * 100).toInt()}% ›"
-        lastFollow.setTextColor(Ui.ACCENT)
+        // 跟读成绩走玫红，和跟读面板的计时、波形同一个色 —— 这两处是同一件事的入口和结果
+        lastFollow.setTextColor(Ui.PINK)
         lastFollow.isClickable = true
         lastFollow.setOnClickListener { showFollowHistory() }
     }
@@ -463,7 +471,7 @@ class DetailActivity : AppCompatActivity() {
             setPadding(dp(18), dp(16), dp(18), dp(16))
             background = Ui.shape(this@DetailActivity, 20, Ui.SURFACE, 1, Ui.STROKE)
         }
-        card.addView(Ui.sectionLabel(this, "跟读结果"))
+        card.addView(Ui.sectionLabel(this, "跟读结果", Ui.PINK))
         resultView = Ui.text(
             this,
             "点上面的「跟读」说一遍：会边录边显示波形和时长，说完自动停，\n" +
@@ -556,12 +564,18 @@ class DetailActivity : AppCompatActivity() {
         recreate()
     }
 
-    private fun exampleCard(ex: Example, index: Int): View {
-        val card = LinearLayout(this).apply {
+    /**
+     * 一句例句：一行文字 + 右侧喇叭，点一下单独听，长按改。
+     *
+     * 本身不再自成一张卡（外层已经是一张卡），行内只留一层透明水波纹，
+     * 否则卡里套卡、白底叠白底，一眼看不出这是个可以点的东西。
+     */
+    private fun exampleRow(ex: Example, index: Int): View {
+        val row = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(14), dp(14), dp(14))
-            background = Ui.ripple(this@DetailActivity, 16, Ui.SURFACE, 1, Ui.STROKE)
+            setPadding(dp(12), dp(13), dp(12), dp(13))
+            background = Ui.ripple(this@DetailActivity, 14, Color.TRANSPARENT, 0, Ui.STROKE)
             isClickable = true
             setOnClickListener { speakOne(ex.text) }
             setOnLongClickListener {
@@ -583,15 +597,20 @@ class DetailActivity : AppCompatActivity() {
         }
         if (index >= exampleAnchors.size) exampleAnchors.add(en)
 
-        card.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        card.addView(
+        row.addView(col, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+        row.addView(
             Ui.icon(this, R.drawable.ic_volume, Ui.MUTED, 16),
             LinearLayout.LayoutParams(dp(16), dp(16)).apply { leftMargin = dp(10) }
         )
-        return card
+        return row
     }
 
-    /** 对话做成聊天气泡：A 靠左，B 靠右并带一点蓝色，一眼能分清谁在说。 */
+    /**
+     * 对话做成聊天气泡：A 靠左用中性底，B 靠右用玫红淡底 + 玫红说话人。
+     *
+     * 玫红是人声专用色（跟读、录音、对话 B 同一个语义），
+     * 这样「你」和「对方」不只靠左右区分，颜色也能一眼分。
+     */
     private fun bubble(line: Line, index: Int): View {
         val isB = line.speaker == "B"
         val row = LinearLayout(this).apply {
@@ -616,7 +635,7 @@ class DetailActivity : AppCompatActivity() {
             }
         }
         box.addView(
-            Ui.text(this, line.speaker, Ui.T.CAP, if (isB) Ui.ACCENT else Ui.MUTED, true)
+            Ui.text(this, line.speaker, Ui.T.CAP, if (isB) Ui.PINK else Ui.MUTED, true)
                 .apply { letterSpacing = 0.2f }
         )
         val en = Ui.text(this, line.text, 14f, Ui.FG).apply {
