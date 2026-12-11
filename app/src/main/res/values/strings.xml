@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">SpeakLoop</string>
+    <!--
+      桌面显示的名字。原来叫 SpeakLoop，英文 + 技术味；
+      中文名「拾句」取自它真正做的事：把路上听见的句子拾起来，存成能复述的短句库。
+      包名 com.speakloop.app 不动 —— 一改就等于换了应用，老用户的短语库会丢。
+    -->
+    <string name="app_name">拾句</string>
 </resources>

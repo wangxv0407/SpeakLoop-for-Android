@@ -1,17 +1,14 @@
 package com.speakloop.app
 
-import android.graphics.Typeface
 import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.ForegroundColorSpan
 import android.text.style.RelativeSizeSpan
-import android.text.style.StyleSpan
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.TextView
 import androidx.appcompat.app.AlertDialog
 import java.time.DayOfWeek
 import java.time.Instant
@@ -52,10 +49,24 @@ class PagePhrases(private val host: MainActivity) {
         }
         body = LinearLayout(host).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(24))
+            // 底部留出 FAB 的高度：滚到底时最后一条不能被「加短语」压住
+            setPadding(dp(16), dp(12), dp(16), dp(92))
         }
         scroll.addView(body)
-        view = scroll
+
+        // 悬浮按钮必须盖在滚动区之上，所以整页包一层 FrameLayout。
+        // 原来把「＋」塞在标题行右侧（38dp），一是小、二是单手够不到屏幕右上角。
+        val wrap = FrameLayout(host).apply {
+            addView(
+                scroll,
+                FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT
+                )
+            )
+            addView(buildFab())
+        }
+        view = wrap
         refresh()
     }
 
@@ -126,30 +137,53 @@ class PagePhrases(private val host: MainActivity) {
         col.addView(
             Ui.text(host, Fmt.textWithWeek(Fmt.today()), Ui.T.SUB, Ui.DIM)
         )
-        val row = LinearLayout(host).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        row.addView(
-            Ui.text(host, "短语库", Ui.T.H1, Ui.FG, true).apply { letterSpacing = -0.01f },
-            LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        col.addView(
+            Ui.text(host, "短语库", Ui.T.H1, Ui.FG, true)
+                .apply { letterSpacing = -0.01f },
+            W.margin(host, top = 2)
         )
-        row.addView(addButton())
-        col.addView(row, W.margin(host, top = 2))
         return col
     }
 
-    /** 右上角白圆 + 加号，和参考图一致。比右下角悬浮按钮更不挡内容。 */
-    private fun addButton(): View = TextView(host).apply {
-        text = "+"
-        textSize = 22f
-        setTextColor(Ui.FG)
-        includeFontPadding = false
-        gravity = Gravity.CENTER
-        background = Ui.ripple(host, 19, Ui.SURFACE, 1, Ui.STROKE)
-        layoutParams = LinearLayout.LayoutParams(dp(38), dp(38))
-        isClickable = true
-        setOnClickListener { host.showAddDialog() }
+    /**
+     * 「加短语」用扩展状态悬浮按钮（56dp 高、图标 + 文字），放在右下角。
+     *
+     * 它做两件原来那个 38dp 白圆没做到的事：
+     * 1. 高度 56dp 落在右手拇指自然扫过的区域，单手就能按到，不用够屏幕右上角；
+     * 2. 带「加短语」三个字，不靠一个孤零零的加号让人猜。
+     *
+     * 这是本页唯一的主操作，所以它是整页唯一一块满色（靛蓝实心），
+     * 其余彩色都收在淡底里 —— 一屏只能有一个视觉焦点。
+     */
+    private fun buildFab(): View {
+        val row = LinearLayout(host).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER
+            setPadding(dp(20), dp(16), dp(22), dp(16))
+            background = Ui.ripple(
+                host, 18, Ui.ACCENT, 0, Ui.STROKE, 0x40FFFFFF
+            )
+            // 浮起来才像「浮」在上面；阴影只有这一层，不做叠加
+            elevation = dp(6).toFloat()
+            isClickable = true
+            contentDescription = "添加短语"
+            setOnClickListener { host.showAddDialog() }
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, dp(56)
+            ).apply {
+                gravity = Gravity.END or Gravity.BOTTOM
+                rightMargin = dp(18)
+                // 底栏是悬空胶囊，按钮再压上去会挤成一团，往上让出一点
+                bottomMargin = dp(18)
+            }
+        }
+        row.addView(Ui.icon(host, R.drawable.ic_add, Ui.ON_ACCENT, 20).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                rightMargin = dp(8)
+            }
+        })
+        row.addView(Ui.text(host, "加短语", 15f, Ui.ON_ACCENT, true))
+        return row
     }
 
     // ---------- 今日进度卡 ----------
@@ -260,20 +294,6 @@ class PagePhrases(private val host: MainActivity) {
             Ui.text(host, v, Ui.T.BODY, Ui.FG, true).apply { setPadding(0, dp(2), 0, 0) }
         )
         return col
-    }
-
-    /** "2 / 5"：分子大、分母小，一眼看出还差多少。 */
-    private fun bigCount(done: Int, goal: Int): TextView {
-        val sb = SpannableStringBuilder()
-        sb.append(done.toString())
-        sb.setSpan(StyleSpan(Typeface.NORMAL), 0, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        val start = sb.length
-        sb.append("/").append(goal.toString())
-        sb.setSpan(RelativeSizeSpan(0.5f), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        sb.setSpan(
-            ForegroundColorSpan(Ui.MUTED), start, sb.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
-        )
-        return Ui.text(host, sb, 34f, Ui.FG, true)
     }
 
     /** 连续记录天数按「加短语的日期」算，和统计页按练习算的口径不同。 */
@@ -411,7 +431,7 @@ class PagePhrases(private val host: MainActivity) {
             Ui.text(host, "还没有短语", Ui.T.TITLE, Ui.FG, true).apply { gravity = Gravity.CENTER }
         )
         col.addView(
-            Ui.text(host, "点右上角 ＋ 加一条\nAI 会顺手补上释义、例句和情景对话", Ui.T.SUB, Ui.MUTED)
+            Ui.text(host, "点右下角「加短语」\nAI 会顺手补上释义、例句和情景对话", Ui.T.SUB, Ui.MUTED)
                 .apply {
                     gravity = Gravity.CENTER
                     setPadding(0, dp(8), 0, 0)

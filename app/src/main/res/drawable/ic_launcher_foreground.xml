@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自适应图标前景：一张短语卡。
+
+  取的是 App 自己的视觉语言，不另造一套：白卡片 + 左缘一道橙色色条 + 三行文字条，
+  和短语库列表里每一行是同一个东西。上版的深底 + 蓝色声波柱是「骑行听播客」时期的，
+  换肤之后已经不成立了。
+
+  所有内容都收在中心直径 66dp 的安全圆内（自适应图标只保证中央 72dp 可见，圆角/圆形
+  遮罩再切一点，所以留到 66），旋转、加层都不用担心被裁。
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 卡片：40×46，圆角 8，居中 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M42,31h24a8,8 0 0 1 8,8v30a8,8 0 0 1 -8,8h-24a8,8 0 0 1 -8,-8v-30a8,8 0 0 1 8,-8z" />
+
+    <!-- 左缘色条：橙色，和列表行的「练过」标记同一个语义 -->
+    <path
+        android:fillColor="#F97316"
+        android:pathData="M42,41a2,2 0 0 1 2,2v21a2,2 0 0 1 -2,2a2,2 0 0 1 -2,-2v-21a2,2 0 0 1 2,-2z" />
+
+    <!-- 三行文字条：长度不等才像句子，等长会读成「汉堡菜单」 -->
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M50.5,42h16a2.5,2.5 0 0 1 0,5h-16a2.5,2.5 0 0 1 0,-5z" />
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M50.5,52h9a2.5,2.5 0 0 1 0,5h-9a2.5,2.5 0 0 1 0,-5z" />
+    <path
+        android:fillColor="#4F46E5"
+        android:pathData="M50.5,62h12a2.5,2.5 0 0 1 0,5h-12a2.5,2.5 0 0 1 0,-5z" />
+</vector>

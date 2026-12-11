@@ -5,14 +5,15 @@
       真正的配色由 Ui.applyTheme + Ui.decorateWindow 在运行时决定。
       文字色必须是深色：AlertDialog 用的是 textColorPrimary，
       写成浅色的话在浅色主题下对话框里的字会看不见。
+      windowBackground 跟 Ui.BG 的浅色值对齐（#F5F4F1），否则点开图标会闪一下旧的灰蓝。
     -->
     <style name="AppTheme" parent="Theme.AppCompat.NoActionBar">
-        <item name="android:windowBackground">#F1F3F6</item>
+        <item name="android:windowBackground">#F5F4F1</item>
         <item name="android:forceDarkAllowed">false</item>
-        <item name="android:textColorPrimary">#0F1115</item>
-        <item name="android:textColorSecondary">#8A8F98</item>
-        <item name="colorAccent">#5B54D6</item>
-        <item name="android:colorAccent">#5B54D6</item>
-        <item name="colorControlActivated">#5B54D6</item>
+        <item name="android:textColorPrimary">#191B20</item>
+        <item name="android:textColorSecondary">#5B616B</item>
+        <item name="colorAccent">#4F46E5</item>
+        <item name="android:colorAccent">#4F46E5</item>
+        <item name="colorControlActivated">#4F46E5</item>
     </style>
 </resources>
