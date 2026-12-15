@@ -318,13 +318,31 @@ class MainActivity : AppCompatActivity() {
         input.setPadding(dp(14), dp(14), dp(14), dp(14))
         box.addView(input, W.margin(this, top = 12))
 
-        box.addView(
-            Ui.button(this, "说一遍", R.drawable.ic_mic, false) {
-                speechTarget = input
-                startVoiceInput()
-            },
-            W.margin(this, top = 12)
-        )
+        if (hasSystemSpeech()) {
+            box.addView(
+                Ui.button(this, "说一遍", R.drawable.ic_mic, false) {
+                    speechTarget = input
+                    startVoiceInput()
+                },
+                W.margin(this, top = 12)
+            )
+        } else {
+            // 没有系统识别时不摆死按钮：鸿蒙 / 未装 Google 语音服务的机型上，
+            // 那个「说一遍」点了只会弹失败。输入法自带的话筒在这些系统上一直都在，
+            // 用它说英文直接落到同一个输入框，比我们另起一套识别更省事也更准。
+            box.addView(
+                Ui.text(
+                    this,
+                    "这台手机没有系统语音识别。点输入框后用键盘上的话筒说，一样能填进来。",
+                    Ui.T.CAP,
+                    Ui.MUTED
+                ).apply {
+                    setPadding(0, dp(10), 0, 0)
+                    setLineSpacing(dp(3).toFloat(), 1f)
+                },
+                W.margin(this, top = 0)
+            )
+        }
 
         val hasKey = prefs.getString("apiKey", "").orEmpty().isNotBlank()
         val autoFill = CheckBox(this).apply {
@@ -430,6 +448,16 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------- 语音输入 ----------
+
+    /**
+     * 系统里有没有界面能响应 ACTION_RECOGNIZE_SPEECH。
+     *
+     * 鸿蒙 / 没装 Google 语音服务的国内机型上这个 intent 解析不到任何 Activity，
+     * 点了只会抛 ActivityNotFoundException。启动时先问一次，没有就不摆那个注定失败的按钮。
+     * 需要 Manifest 里声明 `<queries>`，否则 Android 11+ 的包可见性限制会让这里恒为 null。
+     */
+    private fun hasSystemSpeech(): Boolean =
+        Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).resolveActivity(packageManager) != null
 
     /** 调系统语音输入界面。不用自己申请麦克风权限，识别工作由系统界面完成。 */
     private fun startVoiceInput() {
