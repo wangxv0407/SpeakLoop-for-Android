@@ -276,10 +276,16 @@ object W {
                     en.error = "原文不能为空"
                     return@setOnClickListener
                 }
+                val meaning = cn.text.toString().trim()
+                // 原文改过、释义却还是旧的那句：中文已经对不上新英文了，留空让详情页自动重翻。
+                // 只在配了 Key 时清，别把没 Key 用户手写/旧有的释义直接抹掉。
+                val stale = text != p.phrase.trim() && meaning == p.meaning.trim()
+                val hasKey = c.getSharedPreferences("speakloop", Context.MODE_PRIVATE)
+                    .getString("apiKey", "").orEmpty().isNotBlank()
                 val db = Db(c)
                 try {
                     db.updateContent(
-                        p.id, cn.text.toString().trim(), p.examples, p.dialogue, text
+                        p.id, if (stale && hasKey) "" else meaning, p.examples, p.dialogue, text
                     )
                 } finally {
                     db.close()

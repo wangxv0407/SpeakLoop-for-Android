@@ -506,8 +506,12 @@ class DetailActivity : AppCompatActivity() {
             .setTitle("改这句例句")
             .setView(box)
             .setPositiveButton("保存") { _, _ ->
+                val t = en.text.toString().trim()
+                val z = cn.text.toString().trim()
+                // 英文改了、中文没动：旧翻译对不上新句子，留空交给自动补全重翻
+                val stale = hasApiKey() && t != ex.text && z == ex.cn.trim()
                 val list = phrase.examples.toMutableList()
-                list[index] = Example(en.text.toString().trim(), cn.text.toString().trim())
+                list[index] = Example(t, if (stale) "" else z)
                 saveContent(phrase.meaning, list, phrase.dialogue)
             }
             .setNeutralButton("删掉") { _, _ ->
@@ -539,8 +543,11 @@ class DetailActivity : AppCompatActivity() {
             .setTitle("改这句对话（${line.speaker}）")
             .setView(box)
             .setPositiveButton("保存") { _, _ ->
+                val t = en.text.toString().trim()
+                val z = cn.text.toString().trim()
+                val stale = hasApiKey() && t != line.text && z == line.cn.trim()
                 val list = phrase.dialogue.toMutableList()
-                list[index] = Line(line.speaker, en.text.toString().trim(), cn.text.toString().trim())
+                list[index] = Line(line.speaker, t, if (stale) "" else z)
                 saveContent(phrase.meaning, phrase.examples, list)
             }
             .setNeutralButton("删掉") { _, _ ->
@@ -561,6 +568,9 @@ class DetailActivity : AppCompatActivity() {
         } finally {
             db.close()
         }
+        // 改过例句/对话也要重新打开自动补全那道门，否则本进程已补过一次的短语
+        // 再出现空中文时会被 autoTried 挡住，不会重翻
+        forgetAutoTranslate(phrase.id)
         recreate()
     }
 
